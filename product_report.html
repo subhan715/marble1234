@@ -6,8 +6,11 @@
 <div class="page-sub">Type a product name to see its recent sales. Leave it empty to see every product.</div>
 
 <div class="search-bar">
-    <form method="GET" style="display:flex; gap:8px;">
-        <input type="text" name="q" placeholder="Search product name e.g. Bianco..." value="{{ search }}" autofocus>
+    <form method="GET" id="pform" style="display:flex; gap:8px;" autocomplete="off">
+        <div class="suggest-wrap">
+            <input type="text" name="q" id="pq" placeholder="Start typing a product name e.g. Black..." value="{{ search }}" autofocus>
+            <div id="psug" class="suggest-box" hidden></div>
+        </div>
         <button class="btn btn-blue" type="submit">Search</button>
         {% if search %}<a href="{{ url_for('product_report') }}" class="btn btn-gray">Show all</a>{% endif %}
     </form>
@@ -15,10 +18,15 @@
 
 <div class="no-print-actions" style="margin:12px 0;">
     <button type="button" class="btn btn-green" onclick="parent.Output.productPdf(null)">📄 PDF of ALL products (with every sale)</button>
+    <button type="button" class="btn btn-blue" onclick="parent.Output.productPrint(null)">🖨 Print ALL products</button>
 </div>
 
 {% if search %}
 <h3 style="margin-top:20px;">Recent sales matching “{{ search }}”</h3>
+<div class="no-print-actions" style="margin:8px 0;">
+    <button type="button" class="btn btn-blue" data-name="{{ search }}" onclick="parent.Output.productPrint(this.dataset.name)">🖨 Print this history</button>
+    <button type="button" class="btn btn-green" data-name="{{ search }}" onclick="parent.Output.productPdf(this.dataset.name)">📄 PDF of this history</button>
+</div>
 {% if rows|length > 0 %}
 <div class="table-wrap">
 <table>
@@ -55,7 +63,7 @@
 <thead><tr><th>Product</th><th>Bills</th><th>Pieces sold</th><th>Pieces left</th><th>Total stock</th><th>Area sold</th><th>Area left</th><th>Sales amount</th><th>Profit</th><th>Last sale</th><th></th></tr></thead>
 <tbody>
 {% for s in summary %}
-<tr>
+<tr class="prow" data-n="{{ s.item_name|lower }}">
     <td><a href="{{ url_for('product_report', q=s.item_name) }}">{{ s.item_name }}</a></td>
     <td>{{ s.bills }}</td>
     <td>{{ s.pieces }}</td>
@@ -66,7 +74,7 @@
     <td>{{ "%.2f"|format(s.amount or 0) }}</td>
     <td>{{ "%.2f"|format(s.profit or 0) }}</td>
     <td>{{ s.last_sale }}</td>
-    <td class="no-print-actions"><button type="button" class="btn btn-green btn-sm" data-name="{{ s.item_name }}" onclick="parent.Output.productPdf(this.dataset.name)">📄 PDF</button></td>
+    <td class="no-print-actions"><button type="button" class="btn btn-green btn-sm" data-name="{{ s.item_name }}" onclick="parent.Output.productPdf(this.dataset.name)">📄 PDF</button> <button type="button" class="btn btn-blue btn-sm" data-name="{{ s.item_name }}" onclick="parent.Output.productPrint(this.dataset.name)">🖨 Print</button></td>
 </tr>
 {% else %}
 <tr><td colspan="11" style="text-align:center;">No sales yet.</td></tr>
@@ -74,4 +82,42 @@
 </tbody>
 </table>
 </div>
+<script>
+(function () {
+    var q = document.getElementById('pq'), box = document.getElementById('psug'), form = document.getElementById('pform');
+    var names = [], act = -1, timer;
+    var P = window.parent && window.parent.Output;
+    if (P && P.productNames) P.productNames().then(function (n) { names = n; }).catch(function () {});
+    function esc(t) { return t.replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    function filterRows(v) {                         /* the table below follows what you type, instantly */
+        v = v.trim().toLowerCase();
+        document.querySelectorAll('tr.prow').forEach(function (r) { r.style.display = (!v || r.dataset.n.indexOf(v) > -1) ? '' : 'none'; });
+    }
+    function show() {
+        var v = q.value.trim().toLowerCase();
+        filterRows(v);
+        if (!v) { box.hidden = true; return; }
+        var starts = names.filter(function (n) { return n.toLowerCase().indexOf(v) === 0; });
+        var has = names.filter(function (n) { return n.toLowerCase().indexOf(v) > 0; });
+        var list = starts.concat(has).slice(0, 8); act = -1;
+        if (!list.length) { box.hidden = true; return; }
+        box.innerHTML = list.map(function (n) { return '<div class="sg" data-n="' + esc(n) + '">' + esc(n) + '</div>'; }).join('');
+        box.hidden = false;
+    }
+    function pick(n) { q.value = n; box.hidden = true; form.submit(); }
+    q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(show, 60); });
+    q.addEventListener('focus', function () { if (q.value) show(); });
+    q.addEventListener('keydown', function (e) {
+        var items = box.querySelectorAll('.sg');
+        if (box.hidden || !items.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+            items.forEach(function (it, i) { it.classList.toggle('on', i === act); });
+        } else if (e.key === 'Enter' && act > -1) { e.preventDefault(); pick(items[act].dataset.n); }
+        else if (e.key === 'Escape') box.hidden = true;
+    });
+    box.addEventListener('mousedown', function (e) { var t = e.target.closest('.sg'); if (t) { e.preventDefault(); pick(t.dataset.n); } });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.suggest-wrap')) box.hidden = true; });
+})();
+</script>
 {% endblock %}

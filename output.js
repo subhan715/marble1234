@@ -54,15 +54,13 @@
 
   function say(d, msg) { try { (d.defaultView || window).alert(msg); } catch (e) { alert(msg); } }
 
-  async function print(d) {
-    const html = buildHtml(d);
+  async function printHtml(html, d) {
     const isTouch = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     if (!isTouch) {
       try {
         const f = await makeFrame(html);
         const w = f.contentWindow;
-        const done = () => setTimeout(() => f.remove(), 500);
-        w.addEventListener('afterprint', done);
+        w.addEventListener('afterprint', () => setTimeout(() => f.remove(), 500));
         setTimeout(() => { try { f.remove(); } catch (e) {} }, 120000);
         w.focus(); w.print();
         return;
@@ -70,15 +68,16 @@
     }
     /* phones/tablets (or if the quiet way failed): open the clean copy in a new tab and print it there */
     const page = html.replace('</body>', '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},300)})<\/script></body>');
-    const url = URL.createObjectURL(new Blob([page.replace('<base href="' + esc(BASE) + '">', '<base href="' + esc(BASE) + '">')], { type: 'text/html' }));
+    const url = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
     const w = window.open(url, '_blank');
-    if (!w) say(d, 'Your browser blocked the print window. Allow pop-ups for this site, or use "Save as PDF" instead.');
+    if (!w) say(d || document, 'Your browser blocked the print window. Allow pop-ups for this site, or use "Save as PDF" instead.');
     setTimeout(() => URL.revokeObjectURL(url), 120000);
   }
+  function print(d) { return printHtml(buildHtml(d), d); }
 
   function loadScript(src) {
     return new Promise((res, rej) => {
-      const s = document.createElement('script'); s.src = src + '?v=15'; s.onload = res;
+      const s = document.createElement('script'); s.src = src + '?v=17'; s.onload = res;
       s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s);
     });
   }
@@ -129,23 +128,39 @@
       n2(r.amount) + '</td><td>' + n2(r.profit) + '</td></tr>').join('') : '<tr><td colspan="9">No sales.</td></tr>';
     return h + '</tbody></table>';
   }
+  async function productHtml(name) {
+    const norm = s => String(s || '').trim().toLowerCase();
+    const head = '<div class="print-header"><h1>Diamond Marble &amp; Granite</h1><div>Product Sales Report &mdash; ' + new Date().toLocaleDateString() + '</div></div>';
+    const names = (await window.DB.get_product_sales(name || '')).summary.map(s => s.item_name);   /* a name (or part of one) or everything */
+    let inner = head;
+    for (const nm of names) {
+      const data = await window.DB.get_product_sales(nm);
+      const sm = data.summary.find(s => norm(s.item_name) === norm(nm));
+      if (!sm) continue;
+      inner += productSection(sm, data.rows.filter(r => norm(r.item_name) === norm(nm)));
+    }
+    const title = name ? 'Product Report - ' + name : 'Product Report - All Products';
+    return { html: wrapHtml(title, inner), title };
+  }
   async function productPdf(name) {
+    try { const r = await productHtml(name); await pdfHtml(r.html, r.title); }
+    catch (e) { console.error(e); alert('Could not make the PDF: ' + e.message); }
+  }
+  async function productPrint(name) {
+    try { const r = await productHtml(name); await printHtml(r.html); }
+    catch (e) { console.error(e); alert('Could not print: ' + e.message); }
+  }
+  let _names = null;                                   /* every product name, for the search suggestions */
+  async function productNames() {
+    if (_names) return _names;
+    const seen = new Map();
+    (await window.DB.get_product_sales('')).summary.forEach(s => seen.set(String(s.item_name).trim().toLowerCase(), s.item_name));
     try {
-      const norm = s => String(s || '').trim().toLowerCase();
-      const head = '<div class="print-header"><h1>Diamond Marble &amp; Granite</h1><div>Product Sales Report &mdash; ' + new Date().toLocaleDateString() + '</div></div>';
-      let names;
-      if (name) names = [name];
-      else names = (await window.DB.get_product_sales('')).summary.map(s => s.item_name);
-      let inner = head;
-      for (const nm of names) {
-        const data = await window.DB.get_product_sales(nm);
-        const sm = data.summary.find(s => norm(s.item_name) === norm(nm));
-        if (!sm) continue;
-        inner += productSection(sm, data.rows.filter(r => norm(r.item_name) === norm(nm)));
-      }
-      await pdfHtml(wrapHtml(name ? 'Product Report - ' + name : 'Product Report - All Products', inner), name ? 'Product Report - ' + name : 'Product Report - All Products');
-    } catch (e) { console.error(e); alert('Could not make the PDF: ' + e.message); }
+      const inv = await window.DB.get_inventory('');
+      (inv || []).forEach(i => { if (i.item_name) seen.set(String(i.item_name).trim().toLowerCase(), i.item_name); });
+    } catch (e) { /* sold products are enough */ }
+    return (_names = [...seen.values()].sort((x, y) => x.localeCompare(y)));
   }
 
-  window.Output = { print, pdf, pdfHtml, productPdf, buildHtml };
+  window.Output = { print, pdf, pdfHtml, printHtml, productPdf, productPrint, productNames, buildHtml };
 })();

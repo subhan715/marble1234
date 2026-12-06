@@ -229,3 +229,10 @@ tr.low-stock td { background: #fdecea; }
 
 .out-bar { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px; }
 @media screen and (max-width: 900px) { .out-bar .btn { flex:1 1 auto; } }
+
+.suggest-wrap { position: relative; flex: 1; }
+.suggest-wrap input { width: 100%; box-sizing: border-box; }
+.suggest-box { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; background: #fff; border: 1px solid #cfd6dd; border-radius: 0 0 8px 8px; box-shadow: 0 8px 20px rgba(0,0,0,.12); max-height: 320px; overflow-y: auto; }
+.suggest-box .sg { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid #f0f2f4; }
+.suggest-box .sg:hover, .suggest-box .sg.on { background: #eaf3fb; }
+#pform { flex: 1; max-width: 640px; }

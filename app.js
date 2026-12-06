@@ -52,7 +52,7 @@
     if (last && typeof last === 'object') for (const [k, v] of Object.entries(last)) if (k !== '__keywords') kwargs[k] = v;
     if (endpoint === 'static') {
       const fn = kwargs.filename;
-      return fn.startsWith('uploads/drawings/') ? drawingUrl(fn.slice('uploads/drawings/'.length)) : (fn === 'style.css' ? 'style.css?v=15' : fn);
+      return fn.startsWith('uploads/drawings/') ? drawingUrl(fn.slice('uploads/drawings/'.length)) : (fn === 'style.css' ? 'style.css?v=17' : fn);
     }
     const build = ROUTES[endpoint];
     if (!build) throw new Error('Unknown endpoint ' + endpoint);

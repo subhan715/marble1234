@@ -28,7 +28,7 @@ const Templates = (() => {
 
   async function load(globals) {
     await Promise.all(NAMES.map(async n => {
-      const r = await fetch(`${n}.html?v=15`);
+      const r = await fetch(`${n}.html?v=17`);
       if (!r.ok) throw new Error('Cannot load template ' + n);
       sources[n + '.html'] = adapt(await r.text());
     }));

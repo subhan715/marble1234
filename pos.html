@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Point of Sale{% endblock %}
+{% block outbar %}<div class="out-bar no-print-actions">
+            <button type="button" class="btn btn-blue" onclick="parent.Output.print(document)">🖨 Print</button>
+            <button type="button" class="btn btn-green" onclick="parent.Output.pdf(document)">📄 Save as PDF</button>
+        </div>{% endblock %}
 {% block content %}
 {% set active = "pos" %}
 <h2 class="page-title">Point of Sale</h2>
