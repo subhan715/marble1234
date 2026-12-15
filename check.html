@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connection check</title>
+<style>body{font-family:Arial,sans-serif;max-width:640px;margin:20px auto;padding:0 14px}
+.t{border:1px solid #ccc;border-radius:8px;padding:12px;margin:12px 0}.ok{background:#e6f6e6}.bad{background:#fde8e8}.wait{background:#f4f4f4}
+b{display:block;margin-bottom:4px}</style></head>
+<body>
+<h2>Connection check</h2>
+<p>Turn the VPN <b style="display:inline">off</b>, wait for the three boxes, then send a screenshot of this page.</p>
+<div id="out"></div>
+<script src="config.js"></script>
+<script>
+const KEY = CONFIG.SUPABASE_ANON_KEY;
+const tests = [
+  ["1. Through your relay (what the app uses)", CONFIG.SUPABASE_URL + "/auth/v1/health"],
+  ["2. Login request through the relay (a 400 'invalid' answer is GOOD)", CONFIG.SUPABASE_URL + "/auth/v1/token?grant_type=password", true],
+  ["3. Directly to Supabase (blocked in your country is normal)", "https://hevieqjhcdpwodsywjlv.supabase.co/auth/v1/health"]
+];
+const out = document.getElementById('out');
+tests.forEach(async ([name, url, post]) => {
+  const d = document.createElement('div'); d.className = 't wait';
+  d.innerHTML = '<b>' + name + '</b>Testing...'; out.appendChild(d);
+  try {
+    const opt = post ? { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'nobody@diamondmarble.app', password: 'x' }) }
+                     : { headers: { apikey: KEY } };
+    const r = await fetch(url, opt); const t = (await r.text()).slice(0, 160);
+    d.className = 't ' + ((r.status < 500) ? 'ok' : 'bad');
+    d.innerHTML = '<b>' + name + '</b>Answer ' + r.status + ' &mdash; ' + t.replace(/</g, '&lt;');
+  } catch (e) { d.className = 't bad'; d.innerHTML = '<b>' + name + '</b>FAILED: ' + e.message; }
+});
+</script></body></html>
